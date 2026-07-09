@@ -1,6 +1,7 @@
 #include "gio/gio.h"
 #include "glib-object.h"
 #include "glib.h"
+#include "glibconfig.h"
 #include <stdio.h>
 #include <gtk/gtk.h>
 
@@ -10,28 +11,98 @@ struct editor_shell {
 	int click_count;
 };
 
-// static void on_test_button_clicked(GtkButton *button, gpointer user_data); 
+static void on_app_activate(GApplication *app, gpointer user_data);
+static GtkWidget *create_viewport(struct editor_shell *shell);
+static GtkWidget *create_sidebar(struct editor_shell *shell);
+static void on_test_button_clicked(GtkButton *button, gpointer user_data); 
 
 int main(int argc, char *argv[]) {
 	GtkApplication *app;
 	struct editor_shell shell = {0};
 	int status;
-
 	app = gtk_application_new("imgeditor.playground.editor-shell", G_APPLICATION_DEFAULT_FLAGS);
-	g_signal_connect(app, "activate", NULL, &shell);
+	g_signal_connect(app, "activate", G_CALLBACK(on_app_activate), &shell);
 	status = g_application_run(G_APPLICATION(app), argc, argv);
 	g_object_unref(app);
 	return status;
 }
 
-// static void on_test_button_clicked(GtkButton *button, gpointer user_data) {
-// 	struct editor_shell *shell = user_data;
-// 	char text[128];
-//
-// 	(void)button; // what ?
-//
-// 	shell->click_count++;
-// 	g_snprintf(text, sizeof(text), "Viewport updated %d time(s)", shell->click_count);
-// 	gtk_label_set_text(GTK_LABEL(shell->viewport_label), text);
-// 	gtk_label_set_text(GTK_LABEL(shell->status_label), "Button clicked");
-// }
+static void on_test_button_clicked(GtkButton *button, gpointer user_data) {
+	struct editor_shell *shell = user_data;
+	char text[128];
+
+	(void)button; // what ?
+
+	shell->click_count++;
+	g_snprintf(text, sizeof(text), "Viewport updated %d time(s)", shell->click_count);
+	gtk_label_set_text(GTK_LABEL(shell->viewport_label), text);
+	gtk_label_set_text(GTK_LABEL(shell->status_label), "Button clicked");
+}
+
+static GtkWidget *create_sidebar(struct editor_shell *shell) {
+	GtkWidget *sidebar;
+	GtkWidget *title;
+	GtkWidget *button;
+	const int spacing = 12;
+	const int margin = 12;
+	sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing);
+	gtk_widget_set_size_request(sidebar, 240, -1); // why -1 ?
+	gtk_widget_set_margin_top(sidebar, margin);
+	gtk_widget_set_margin_bottom(sidebar, margin);
+	gtk_widget_set_margin_start(sidebar, margin);
+	gtk_widget_set_margin_end(sidebar, margin);
+	title = gtk_label_new("Controls");
+	gtk_label_set_xalign(GTK_LABEL(title), 0.0f); // why 0.0f
+	gtk_box_append(GTK_BOX(sidebar), title);
+	button = gtk_button_new_with_label("Test Update");
+	g_signal_connect(button, "clicked", G_CALLBACK(on_test_button_clicked), shell);
+	gtk_box_append(GTK_BOX(sidebar), button);
+	shell->status_label = gtk_label_new("No interaction yet");
+	gtk_label_set_xalign(GTK_LABEL(shell->status_label), 0.0f); // again why this value ?
+	gtk_box_append(GTK_BOX(sidebar), button);
+	return sidebar;
+}
+
+static GtkWidget *create_viewport(struct editor_shell *shell) {
+	GtkWidget *frame;
+	GtkWidget *box;
+	const int spacing = 12;
+	const int margin = 12;
+	frame = gtk_frame_new(NULL); // why no name?
+	gtk_widget_set_hexpand(frame, TRUE);
+	gtk_widget_set_vexpand(frame, TRUE);
+	gtk_widget_set_margin_top(frame, margin);
+	gtk_widget_set_margin_bottom(frame, margin);
+	gtk_widget_set_margin_start(frame, margin);
+	gtk_widget_set_margin_end(frame, margin);
+	box = gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing);
+	gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
+	gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
+	gtk_frame_set_child(GTK_FRAME(frame), box);
+	shell->viewport_label =gtk_label_new("Viewport placeholder");
+	gtk_box_append(GTK_BOX(box), shell->viewport_label);
+	return frame;
+}
+
+static void on_app_activate(GApplication *app, gpointer user_data) {
+	GtkWidget *window;
+	GtkWidget *root;
+	GtkWidget *content;
+	GtkWidget *header;
+	struct editor_shell *shell = user_data;
+	window = gtk_application_window_new(GTK_APPLICATION(app));
+	gtk_window_set_title(GTK_WINDOW(window), "imgeditor playground");
+	gtk_window_set_default_size(GTK_WINDOW(window), 1200, 700);
+	header = gtk_header_bar_new();
+	gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), gtk_label_new("01 Editor Shell"));
+	gtk_window_set_titlebar(GTK_WINDOW(window), header);
+	root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_window_set_child(GTK_WINDOW(window), root);
+	content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_widget_set_hexpand(content, TRUE);
+	gtk_widget_set_vexpand(content, TRUE);
+	gtk_box_append(GTK_BOX(root), content);
+	gtk_box_append(GTK_BOX(content), create_viewport(shell)); // viewport
+	gtk_box_append(GTK_BOX(content), create_sidebar(shell)); // sidebar
+	gtk_window_present(GTK_WINDOW(window));
+}
